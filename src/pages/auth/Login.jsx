@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { supabase } from "../../lib/supabaseClient";
@@ -19,6 +19,55 @@ export default function Login() {
   const [savedTick, setSavedTick] = useState(0);
   const [mode, setMode] = useState("login"); // "login" or "reset" (forgot password)
   const [notice, setNotice] = useState("");
+  // The saved accounts list is hidden. It floats under the Email or Password box only while the user is in that box.
+  const [savedFor, setSavedFor] = useState(null);   // "email", "password" or null (hidden)
+  const floatRef = useRef(null);
+  const quietRef = useRef(false);                   // true for a moment after an account is picked, so the list does not pop open again
+
+  // the Email / Password boxes of this form (each one sits inside a [data-field] wrapper)
+  const isLoginBox = (t) => !!t && t.tagName === "INPUT" && !!t.closest("[data-field]") && t.type !== "checkbox";
+  const boxOf = (t) => t.closest("[data-field]")?.dataset.field;
+
+  // close the floating list: click anywhere else, move to another control, or press Esc
+  useEffect(() => {
+    if (!savedFor) return undefined;
+    const inside = (t) => !!t && ((floatRef.current && floatRef.current.contains(t)) || isLoginBox(t));
+    const away = (e) => { if (!inside(e.target)) setSavedFor(null); };
+    const esc = (e) => { if (e.key === "Escape") setSavedFor(null); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
+    document.addEventListener("focusin", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("touchstart", away);
+      document.removeEventListener("focusin", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [savedFor]);
+
+  // keep the floating list inside the login card: it is only as tall as the space left under its box (it scrolls if needed)
+  useEffect(() => {
+    const el = floatRef.current;
+    const card = el && el.closest(".login-card");
+    if (!el || !card) return;
+    const room = card.getBoundingClientRect().bottom - el.getBoundingClientRect().top - 14;
+    el.style.maxHeight = `${Math.max(150, Math.min(300, room))}px`;
+  }, [savedFor]);
+
+  function openSaved(e) {
+    if (quietRef.current || !isLoginBox(e.target)) return;
+    setSavedFor(boxOf(e.target) || null);
+  }
+  function pickAccount(a) {
+    setEmail(a.email); setPassword(""); setError("");
+    setSavedFor(null);
+    quietRef.current = true;
+    setTimeout(() => {
+      document.getElementById("login-password")?.focus();
+      setTimeout(() => { quietRef.current = false; }, 300);
+    }, 0);
+  }
 
   if (!loading && session && role) return <Navigate to={`/${role}`} replace />;
 
@@ -69,8 +118,6 @@ export default function Login() {
           </div>
         )}
 
-        <p className="hint-text" style={{ margin: "0 0 12px" }}><i className="fa-solid fa-circle-info"></i> Sign in with your account. You will go straight to your own page (Farmer, ADMIN or Association President).</p>
-
         {notice && mode === "login" && (
           <p className="hint-text" style={{ color: "var(--forest-deep)", background: "var(--sage-pale)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}><i className="fa-solid fa-circle-check"></i> {notice}</p>
         )}
@@ -83,11 +130,21 @@ export default function Login() {
           />
         ) : (
           <>
-          <SavedAccounts refreshKey={savedTick} onPick={(a) => { setEmail(a.email); setPassword(""); setError(""); setTimeout(() => document.getElementById("login-password")?.focus(), 0); }} />
+          <style>{`
+            .login-saved-float{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;max-height:300px;overflow-y:auto;
+              background:var(--white);border:1px solid var(--sage-pale);border-radius:14px;box-shadow:var(--shadow-lift);padding:12px 12px 4px;}
+            .login-saved-float:empty{display:none;}
+          `}</style>
 
-          <form onSubmit={handleSubmit} className="modal-body">
-            <label>Email <input type="email" name="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. renante.salvana@example.com" required /></label>
-            <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} />
+          <form onSubmit={handleSubmit} className="modal-body" onFocus={openSaved} onClick={openSaved}>
+            <div data-field="email" style={{ position: "relative" }}>
+              <label>Email <input type="email" name="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. renante.salvana@example.com" required /></label>
+              {savedFor === "email" && <div className="login-saved-float" ref={floatRef}><SavedAccounts refreshKey={savedTick} onPick={pickAccount} /></div>}
+            </div>
+            <div data-field="password" style={{ position: "relative" }}>
+              <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} />
+              {savedFor === "password" && <div className="login-saved-float" ref={floatRef}><SavedAccounts refreshKey={savedTick} onPick={pickAccount} /></div>}
+            </div>
             <label className="remember-row"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this account on this device</label>
             <button type="button" className="login-forgot" onClick={() => { setError(""); setNotice(""); setMode("reset"); }}>Forgot password? (Farmers)</button>
             {error && <p className="hint-text" style={{ color: "var(--danger)" }}><i className="fa-solid fa-triangle-exclamation"></i> {error}</p>}
