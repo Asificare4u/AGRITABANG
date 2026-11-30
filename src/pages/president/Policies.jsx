@@ -1,128 +1,143 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 import Modal from "../../components/Modal.jsx";
+import PolicyFilePicker from "../../components/PolicyFilePicker.jsx";
+import PolicyFiles from "../../components/PolicyFiles.jsx";
+import PolicyInfo from "../../components/PolicyInfo.jsx";
+import { policyFileErrorText, removePolicyFiles, uploadPolicyFiles } from "../../lib/policyFiles";
 
-const empty = { title: "", body: "", icon: "fa-scroll", association_id: "" };
-const ICONS = [
-  ["fa-scroll", "Scroll"], ["fa-gavel", "Gavel"], ["fa-users", "Members"], ["fa-coins", "Funds"], ["fa-calendar-check", "Meetings"],
-  ["fa-handshake", "Agreement"], ["fa-user-tie", "Officers"], ["fa-file-lines", "Document"], ["fa-bullseye", "Goal"], ["fa-triangle-exclamation", "Warning"],
-];
-const day = (d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
+const empty = { title: "", body: "", association_id: "", effective_date: "", location: "" };
 
-// The president manages the association's policies: add, edit and delete. Farmers can only read them.
+// The Association President adds, edits, orders and deletes policies.
+// Each policy has its information (details, effective date, location)
+// and its supporting files (pictures / PDF / Word / Excel).
 export default function Policies() {
   const { profile } = useAuth();
   const { showToast } = useToast();
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState([]);
   const [associations, setAssociations] = useState([]);
   const [open, setOpen] = useState(false);
-  const [editId, setEditId] = useState(null);
+  const [editing, setEditing] = useState(null);   // the policy being edited, or null for a new one
   const [form, setForm] = useState(empty);
+  const [newFiles, setNewFiles] = useState([]);   // files chosen now
+  const [keptFiles, setKeptFiles] = useState([]); // files already saved on the policy
   const [saving, setSaving] = useState(false);
-  const [q, setQ] = useState("");
 
   async function load() {
-    let [{ data, error }, { data: assoc }] = await Promise.all([
+    const [first, { data: assoc }] = await Promise.all([
       supabase.from("policies").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
       supabase.from("associations").select("*").order("name"),
     ]);
-    if (error) { // the SQL file has not been run yet (no sort_order column): still show the policies
-      ({ data, error } = await supabase.from("policies").select("*").order("created_at", { ascending: true }));
-      if (error) showToast(error.message, "fa-triangle-exclamation");
-    }
+    let data = first.data;
+    if (first.error) ({ data } = await supabase.from("policies").select("*").order("created_at", { ascending: true })); // SQL file not run yet
     setRows(data || []);
     setAssociations(assoc || []);
   }
   useEffect(() => { load(); }, []);
 
-  const assocName = (id) => (id ? associations.find((a) => a.id === id)?.name || "—" : "All associations");
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (rows || []).filter((p) => !s || `${p.title} ${p.body}`.toLowerCase().includes(s));
-  }, [rows, q]);
+  const hasOrder = rows.some((r) => "sort_order" in r);
+  const assocName = (p) => (p.association_id ? associations.find((a) => a.id === p.association_id)?.name || "Association" : "All associations");
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  function openNew() { setEditId(null); setForm(empty); setOpen(true); }
-  function openEdit(p) {
-    setEditId(p.id);
-    setForm({ title: p.title, body: p.body, icon: p.icon || "fa-scroll", association_id: p.association_id || "" });
+  function openNew() {
+    setEditing(null);
+    setForm({ ...empty, association_id: associations[0]?.id || "" });
+    setNewFiles([]); setKeptFiles([]);
     setOpen(true);
   }
+  function openEdit(p) {
+    setEditing(p);
+    setForm({
+      title: p.title || "", body: p.body || "", association_id: p.association_id || "",
+      effective_date: p.effective_date || "", location: p.location || "",
+    });
+    setNewFiles([]); setKeptFiles(p.attachments || []);
+    setOpen(true);
+  }
+  const close = () => { if (!saving) setOpen(false); };
 
   async function submit(e) {
     e.preventDefault();
-    const payload = { title: form.title.trim(), body: form.body.trim(), icon: form.icon || "fa-scroll", association_id: form.association_id || null };
-    if (!payload.title || !payload.body) return showToast("Please fill in the title and the details.", "fa-triangle-exclamation");
     setSaving(true);
-    const next = (rows || []).reduce((m, r) => Math.max(m, r.sort_order || 0), 0) + 1;
-    const save = (extra) => (editId
-      ? supabase.from("policies").update({ ...payload, ...(extra ? { updated_at: new Date().toISOString() } : {}) }).eq("id", editId)
-      : supabase.from("policies").insert({ ...payload, created_by: profile.id, ...(extra ? { sort_order: next } : {}) }));
-    let { error } = await save(true);
-    if (error && /sort_order|updated_at/.test(error.message)) ({ error } = await save(false)); // SQL file not run yet
+    // 1) upload the new files  2) save the policy with the full file list
+    let uploaded = [];
+    try { uploaded = await uploadPolicyFiles(profile.id, newFiles); }
+    catch (err) { setSaving(false); return showToast(policyFileErrorText(err.message), "fa-triangle-exclamation"); }
+
+    const body = {
+      title: form.title.trim(), body: form.body.trim(),
+      association_id: form.association_id || null,           // empty = for ALL associations
+      effective_date: form.effective_date || null, location: form.location.trim() || null,
+      attachments: [...keptFiles, ...uploaded],
+    };
+    let error;
+    if (editing) {
+      ({ error } = await supabase.from("policies").update(body).eq("id", editing.id));
+    } else {
+      const next = hasOrder ? Math.max(0, ...rows.map((r) => Number(r.sort_order) || 0)) + 1 : undefined;
+      ({ error } = await supabase.from("policies").insert({ ...body, icon: "fa-scroll", created_by: profile.id, ...(hasOrder ? { sort_order: next } : {}) }));
+    }
     setSaving(false);
-    if (error) return showToast(error.message, "fa-triangle-exclamation");
-    showToast(editId ? "Policy updated." : "Policy added.", "fa-scroll");
+    if (error) {
+      await removePolicyFiles(uploaded.map((f) => f.path)); // do not leave files behind when the policy was not saved
+      return showToast(policyFileErrorText(error.message), "fa-triangle-exclamation");
+    }
+    if (editing) { // delete the files the president removed from this policy
+      const gone = (editing.attachments || []).filter((o) => !keptFiles.some((k) => k.path === o.path)).map((o) => o.path);
+      await removePolicyFiles(gone);
+    }
+    showToast(editing ? "Policy updated." : "Policy published.", "fa-scroll");
     setOpen(false);
     load();
   }
 
   async function remove(p) {
-    if (!confirm(`Delete the policy "${p.title}"? Farmers will no longer see it.`)) return;
+    if (!confirm(`Delete "${p.title}"?`)) return;
     const { error } = await supabase.from("policies").delete().eq("id", p.id);
     if (error) return showToast(error.message, "fa-triangle-exclamation");
-    showToast("Policy deleted.", "fa-trash");
+    await removePolicyFiles((p.attachments || []).map((a) => a.path));
     load();
   }
 
   return (
     <section>
-      <div className="view-head">
-        <h2><i className="fa-solid fa-scroll"></i> Policy Management</h2>
-        <div className="head-actions">
-          <label className="table-search"><i className="fa-solid fa-magnifying-glass"></i><input placeholder="Search policies…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="btn-primary" onClick={openNew}><i className="fa-solid fa-plus"></i> New Policy</button>
-        </div>
-      </div>
-      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> <span>These are the by-laws and policies of the association. <b>Only you</b> can add, edit or delete them. Farmers can only read them in their <b>Association Policies</b> page.</span></p>
-
-      {rows === null && <p className="hint-text"><i className="fa-solid fa-spinner fa-spin"></i> Loading…</p>}
-      {rows && rows.length === 0 && <p className="hint-text">No policies yet. Press New Policy to add the first one (or run supabase/migrations/association_policies_lindaban.sql to add the by-laws).</p>}
-      {rows && rows.length > 0 && filtered.length === 0 && <p className="hint-text">No policies match your search.</p>}
-
-      <div className="policy-list">
-        {filtered.map((p) => (
-          <article className="panel policy-card" key={p.id}>
-            <div className="panel-head">
-              <h3><i className={`fa-solid ${p.icon || "fa-scroll"}`}></i> {p.title}</h3>
-              <div className="policy-actions">
-                <button className="btn-ghost" title="Edit this policy" aria-label="Edit" onClick={() => openEdit(p)}><i className="fa-solid fa-pen-to-square"></i> Edit</button>
-                <button className="btn-ghost" title="Delete this policy" aria-label="Delete" style={{ color: "var(--danger)" }} onClick={() => remove(p)}><i className="fa-solid fa-trash"></i></button>
-              </div>
+      <div className="view-head"><h2><i className="fa-solid fa-scroll"></i> Policy Management</h2><button className="btn-primary" onClick={openNew}><i className="fa-solid fa-plus"></i> New Policy</button></div>
+      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> Farmers can read these policies and open the supporting files you attach. Only you can add, edit or delete them.</p>
+      <div className="program-grid">
+        {rows.length === 0 && <p className="hint-text">No policies published yet.</p>}
+        {rows.map((p, i) => (
+          <div className="panel" key={p.id}>
+            <div className="panel-head"><h3><i className={`fa-solid ${p.icon || "fa-scroll"}`}></i> {p.title}</h3></div>
+            <div className="aa-meta"><span className="aa-badge soft"><i className="fa-solid fa-bullseye"></i> {assocName(p)}</span></div>
+            <p style={{ padding: "0 4px 8px", fontSize: ".85rem", color: "var(--ink-soft)", whiteSpace: "pre-wrap" }}>{p.body}</p>
+            <PolicyInfo policy={p} />
+            <PolicyFiles attachments={p.attachments} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, padding: "8px 4px 2px" }}>
+              <button className="btn-ghost" onClick={() => openEdit(p)} style={{ width: "100%", padding: "10px 14px", justifyContent: "center" }}><i className="fa-solid fa-pen"></i> Edit</button>
+              <button className="btn-ghost" onClick={() => remove(p)} style={{ width: "100%", padding: "10px 14px", justifyContent: "center" }}><i className="fa-solid fa-trash"></i> Delete</button>
             </div>
-            <p className="policy-body">{p.body}</p>
-            <p className="policy-meta"><span className="policy-scope"><i className="fa-solid fa-people-group"></i> {assocName(p.association_id)}</span>{p.updated_at ? ` · Edited ${day(p.updated_at)}` : ` · Added ${day(p.created_at)}`}</p>
-          </article>
+          </div>
         ))}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editId ? "Edit Policy" : "New Policy"} icon="fa-scroll">
+      <Modal open={open} onClose={close} title={editing ? "Edit Policy" : "New Policy"} icon="fa-scroll">
         <form className="modal-body" onSubmit={submit}>
-          <label>Who is it for?
-            <select value={form.association_id} onChange={(e) => setForm({ ...form, association_id: e.target.value })}>
-              <option value="">All associations</option>
-              {associations.map((a) => <option key={a.id} value={a.id}>{a.name} members only</option>)}
-            </select>
-          </label>
-          <label>Title <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Funds (Art. X)" required /></label>
-          <label>Icon
-            <select value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })}>{ICONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-          </label>
-          <label>Details <textarea rows={10} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={"One rule per line, for example:\n5. The name is “Lindaban Farmers Association.”"} required /></label>
+          <label>Association <select value={form.association_id} onChange={set("association_id")}>
+            <option value="">All associations</option>
+            {associations.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select></label>
+          <label>Title <input value={form.title} onChange={set("title")} required /></label>
+          <label>Details <textarea rows={4} value={form.body} onChange={set("body")} required /></label>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <label style={{ flex: "1 1 160px" }}>Effective date <input type="date" value={form.effective_date} onChange={set("effective_date")} /></label>
+            <label style={{ flex: "2 1 220px" }}>Location <input value={form.location} onChange={set("location")} placeholder="e.g. Barangay Hall, Purok 3" /></label>
+          </div>
+          <PolicyFilePicker files={newFiles} onChange={setNewFiles} existing={keptFiles} onExistingChange={setKeptFiles} disabled={saving} />
           <div className="modal-actions">
-            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={saving}><i className="fa-solid fa-floppy-disk"></i> {saving ? "Saving…" : editId ? "Save changes" : "Add policy"}</button>
+            <button type="button" className="btn-ghost" disabled={saving} onClick={close}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={saving}><i className="fa-solid fa-floppy-disk"></i> {saving ? "Saving…" : editing ? "Save changes" : "Publish"}</button>
           </div>
         </form>
       </Modal>
