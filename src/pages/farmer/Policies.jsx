@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../context/AuthContext.jsx";
+import PolicyFiles from "../../components/PolicyFiles.jsx";
+import PolicyInfo from "../../components/PolicyInfo.jsx";
 import { tr } from "../../lib/i18n";
 
 // Farmers can only READ the association's policies. The president adds, edits and deletes them.
@@ -41,6 +43,8 @@ export default function FarmerPolicies() {
           <article className="panel policy-card" key={p.id}>
             <div className="panel-head"><h3><i className={`fa-solid ${p.icon || "fa-scroll"}`}></i> {p.title}</h3></div>
             <p className="policy-body">{p.body}</p>
+            <PolicyInfo policy={p} />
+            {p.attachments?.length > 0 && <PolicyFiles attachments={p.attachments} />}
           </article>
         ))}
       </div>

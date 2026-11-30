@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import "./pcic-paper.css";
+import "./fieldZoom.css";
+import FieldZoom from "./FieldZoom.jsx";
 import { Seg } from "./RsbsaPaper.jsx";
 import SignatureField from "./SignaturePad.jsx";
 import "./formErrors.css";
@@ -11,6 +14,22 @@ import {
 const LOGO = "/pcic-logo.png";
 const SHEET_PX = 8.5 * 96; // long bond is 8.5in wide
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const BOOSTS = [1, 1.4, 1.9, 2.5];   // phone: A+ / A- zoom steps for the whole sheet
+
+// names shown at the top of the big phone editor
+const LABELS = {
+  regional: "Regional Office No.", hvc: "High-value crop (please specify)", totalArea: "Total area (in hectares)", lender: "Lender",
+  lName: "A.1 Name: Last Name", fName: "A.1 Name: First Name", mName: "A.1 Name: Middle Name", suffix: "A.1 Name: Suffix (Jr., Sr., III)",
+  street: "A.3 Address: No. & Street / Sitio", brgy: "A.3 Address: Barangay", city: "A.3 Address: Municipality / City", prov: "A.3 Address: Province",
+  tribe: "Indigenous People: tribe", spouse: "Name of spouse",
+  bL: "Primary beneficiary: Last Name", bF: "Primary beneficiary: First Name", bM: "Primary beneficiary: Middle Name", bS: "Primary beneficiary: Suffix", bRel: "Primary beneficiary: relationship to applicant",
+  gL: "Guardian: Last Name", gF: "Guardian: First Name", gM: "Guardian: Middle Name", gS: "Guardian: Suffix", gRel: "Guardian: relationship to applicant",
+  payOther: "Other payment method (please specify)", ncfr: "Subsidized / CFITF: NCFRs No.", rsbsaRef: "Subsidized / RSBSA: Ref. No.", premOther: "Source of premium: others",
+  appDate: "Date of application", dob: "A.4 Date of birth", bBirth: "Primary beneficiary: birthdate", gBirth: "Guardian: birthdate", signDate: "Date signed",
+  crop: "Crop (choose only one)", appType: "Application type", category: "Farmer category", sex: "A.5 Sex", civil: "A.7 Civil status",
+  contact: "A.2 Contact number",
+};
+const prettyDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}` : "");
 
 // B. Farm Information rows: [label, kind, field, options|class, renewal-skips-this-row]
 const ROWS = [
@@ -43,14 +62,19 @@ const ROWS = [
  */
 export default function PcicPaper({ values: v, setValues, errors = {}, readOnly = false }) {
   const wrap = useRef(null);
-  const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState(1);              // zoom that makes the 8.5in sheet fit the screen width
+  const [boostIdx, setBoostIdx] = useState(0);      // phone: the person pressed A+ to enlarge the whole sheet
+  const zoom = Math.min(1, fit * BOOSTS[boostIdx]);
+  const small = !readOnly && zoom < 0.9;            // phone-size: tapping a field opens the big editor
+  const [zoomCfg, setZoomCfg] = useState(null);
+  const zoomInput = useRef(null);
 
   // shrink the 8.5in sheet to fit narrow screens (printing always resets to 100%)
   useEffect(() => {
     if (!wrap.current) return undefined;
-    const fit = () => setZoom(Math.min(1, (wrap.current.clientWidth - 4) / SHEET_PX));
-    fit();
-    const ro = new ResizeObserver(fit);
+    const measure = () => setFit(Math.min(1, (wrap.current.clientWidth - 4) / SHEET_PX));
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(wrap.current);
     return () => ro.disconnect();
   }, []);
@@ -92,43 +116,80 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
     return applyDeps(next);
   });
 
+  // ---- phone: tap a field -> it opens in the big editor (same value, same form) ----
+  const vRef = useRef(v); vRef.current = v;
+  const openZoom = (cfg, el) => {
+    flushSync(() => setZoomCfg({ ...cfg, from: el }));       // render now, so the keyboard can open from this tap
+    const inp = zoomInput.current;
+    if (inp) { inp.focus({ preventScroll: true }); if (cfg.type === "date") { try { inp.showPicker?.(); } catch { /* not supported */ } } }
+    try { el.scrollIntoView({ block: "center", inline: "center" }); } catch { /* ignore */ }
+  };
+  const tap = (cfg) => (e) => { if (!small || cfg.disabled) return; e.preventDefault(); e.stopPropagation(); openZoom(cfg, e.currentTarget); };
+  const closeZoom = () => setZoomCfg(null);
+  const stepZoom = (dir) => {
+    const list = [...(wrap.current?.querySelectorAll("[data-zoom]") || [])].filter((el) => !el.disabled && !el.hasAttribute("data-zoom-off"));
+    const next = list[list.indexOf(zoomCfg?.from) + dir];
+    if (next) next.click(); else closeZoom();
+  };
+
   const t = (key, cls = "ul", o = {}) => (
     <input className={`${cls}${bad(key) ? " bad" : ""}`} value={v[key] ?? ""} onChange={(e) => patch({ [key]: e.target.value })}
-      disabled={ro || o.disabled} autoComplete="off" style={o.style} placeholder={o.placeholder} type={o.type} step={o.step} min={o.min} name={key} />
+      disabled={ro || o.disabled} autoComplete="off" style={o.style} placeholder={o.placeholder} type={o.type} step={o.step} min={o.min} name={key}
+      data-zoom readOnly={small ? true : undefined}
+      onClick={tap({ type: o.type === "number" ? "number" : "text", label: LABELS[key] || key, step: o.step, get: () => vRef.current[key] ?? "", set: (x) => patch({ [key]: x }) })} />
   );
+  // dates: on a phone the box shows the date as text (mm/dd/yyyy); tapping it opens the big date picker
   const dt = (key, style) => (
-    <input type="date" className={`${bad(key) ? "bad " : ""}${v[key] ? "" : "empty"}`} value={v[key] ?? ""} onChange={(e) => patch({ [key]: e.target.value })} disabled={ro} style={style} name={key} />
+    <input type={small ? "text" : "date"} className={`${bad(key) ? "bad " : ""}${v[key] ? "" : "empty"}${small ? " pp-dt" : ""}`} value={small ? prettyDate(v[key]) : (v[key] ?? "")}
+      onChange={small ? undefined : (e) => patch({ [key]: e.target.value })} disabled={ro} style={style} name={key}
+      data-zoom readOnly={small ? true : undefined} placeholder={small ? "mm/dd/yyyy" : undefined}
+      onClick={tap({ type: "date", label: LABELS[key] || key, get: () => vRef.current[key] ?? "", set: (x) => patch({ [key]: x }) })} />
   );
   const rg = (key, options, o = {}) => (
-    <span className={`rg ${o.cls || ""}${bad(key) ? " bad" : ""}`} style={o.style}>
+    <span className={`rg ${o.cls || ""}${bad(key) ? " bad" : ""}`} style={o.style} data-zoom data-zoom-off={ro ? "" : undefined}
+      onClickCapture={tap({ type: "radio", label: LABELS[key] || key, options, disabled: ro, get: () => vRef.current[key], set: (x) => patch({ [key]: x }) })}>
       {options.map((x) => (
         <label key={x}><input type="radio" name={key} value={x} checked={v[key] === x} disabled={ro} onChange={() => patch({ [key]: x })} />{x}</label>
       ))}
     </span>
   );
   const cb = (key, label, o = {}) => (
-    <label className="ck" style={o.style}>
+    <label className="ck" style={o.style} data-zoom data-zoom-off={ro || o.disabled ? "" : undefined}
+      onClickCapture={tap({
+        type: "check", disabled: ro || o.disabled,
+        label: typeof label === "string" && label.length > 70 ? "Please read, then tick if you agree" : (o.zt || (typeof label === "string" ? label : key)),
+        text: typeof label === "string" && label.length > 70 ? label : undefined,
+        get: () => !!vRef.current[key], set: (x) => patch({ [key]: x }),
+      })}>
       <input type="checkbox" name={key} checked={!!v[key]} disabled={ro || o.disabled} className={bad(key) ? "bad" : ""} onChange={(e) => patch({ [key]: e.target.checked })} />{label}
     </label>
   );
 
   const hvc = isHvc(v), ren = isRenewal(v), bor = isBorrowing(v), pi = payIndex(v);
+  const ACCT_LABEL = ["", "LandBank / DBP: account no.", "Palawan Express: account / reference no.", "GCash: mobile / account no.", "Others: account no."];
   const acct = (i, placeholder) => (
     <input className={`ul${bad(`acct${i}`) ? " bad" : ""}`} style={{ border: 0, height: "100%" }} value={v[`acct${i}`]} placeholder={ro ? "" : placeholder}
-      onChange={(e) => patch({ [`acct${i}`]: e.target.value })} disabled={ro || pi !== i} autoComplete="off" />
+      onChange={(e) => patch({ [`acct${i}`]: e.target.value })} disabled={ro || pi !== i} autoComplete="off"
+      data-zoom readOnly={small ? true : undefined}
+      onClick={tap({ type: "text", label: ACCT_LABEL[i], get: () => vRef.current[`acct${i}`] ?? "", set: (x) => patch({ [`acct${i}`]: x }) })} />
   );
+  // the four "preferred payment method" / four "source of premium" radio labels each open the same big list
+  const payTap = tap({ type: "radio", label: "A.9 Preferred method of receiving indemnity payment", options: PAYMENTS, disabled: ro, get: () => vRef.current.pay, set: (x) => patch({ pay: x }) });
+  const premTap = tap({ type: "radio", label: "D.1 Source of premium", options: PREMIUM, disabled: ro, get: () => vRef.current.prem, set: (x) => patch({ prem: x }) });
 
   /* ---- B. Farm information table cell ---- */
   const cell = (row, L) => {
     const [, kind, field, extra, rn] = row;
     const off = ro || (ren && rn);
+    const rowName = typeof row[0] === "string" ? row[0].replace(/^B\.\d+\.\s*/, "") : "GeoRef ID / Farm ID";   // B.3 has a formatted label
     if (kind === "h") return <td className="in" key={L} />;
     const lot = v.lots[L];
     const ekey = `lot${L}${cap(field)}`;
     if (kind === "r") {
       return (
         <td className="in" key={L}>
-          <div className={`rg par${bad(ekey) ? " bad" : ""}`}>
+          <div className={`rg par${bad(ekey) ? " bad" : ""}`} data-zoom data-zoom-off={off ? "" : undefined}
+            onClickCapture={tap({ type: "radio", label: `${rowName} (Lot ${L + 1})`, options: extra, disabled: off, get: () => vRef.current.lots[L][field], set: (x) => setLot(L, { [field]: x }) })}>
             {extra.map((x) => (
               <label key={x}><input type="radio" name={`l${L + 1}${field}`} value={x} checked={lot[field] === x} disabled={off} onChange={() => setLot(L, { [field]: x })} />{x}</label>
             ))}
@@ -139,16 +200,29 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
     const type = kind === "d" ? "date" : kind === "n" ? "number" : "text";
     return (
       <td className="in" key={L}>
-        <input type={type} className={`${bad(ekey) ? "bad " : ""}${type === "date" && !lot[field] ? "empty" : ""}`} value={lot[field] ?? ""} onChange={(e) => setLot(L, { [field]: e.target.value })}
-          disabled={off} autoComplete="off" min={kind === "n" ? 0 : undefined} />
+        <input type={small && type === "date" ? "text" : type} className={`${bad(ekey) ? "bad " : ""}${type === "date" && !lot[field] ? "empty" : ""}${small && type === "date" ? " pp-dt" : ""}`}
+          value={small && type === "date" ? prettyDate(lot[field]) : (lot[field] ?? "")} onChange={small && type === "date" ? undefined : (e) => setLot(L, { [field]: e.target.value })}
+          disabled={off} autoComplete="off" min={kind === "n" ? 0 : undefined}
+          data-zoom readOnly={small ? true : undefined} placeholder={small && type === "date" ? "mm/dd/yyyy" : undefined}
+          onClick={tap({ type, label: `${rowName} (Lot ${L + 1})`, get: () => vRef.current.lots[L][field] ?? "", set: (x) => setLot(L, { [field]: x }) })} />
       </td>
     );
   };
 
   return (
-    <div className={`pp${ro ? " readonly" : ""}`} ref={wrap}>
+    <div className={`pp${ro ? " readonly" : ""}${small ? " pp-tap" : ""}`} ref={wrap}>
       {/* long bond paper: 8.5in x 13in, no margins — only while this form is on screen */}
       <style>{"@page{size:8.5in 13in;margin:0}"}</style>
+
+      {fit < 0.95 && (
+        <div className="pp-mobilebar no-print">
+          <span className="pp-tip">{ro ? "Use A+ to make the form bigger, then scroll sideways." : <>Tap any box to fill it in a <b>big, easy-to-read</b> window. Or use <b>A+</b> to enlarge the whole form.</>}</span>
+          <span className="pp-zoomctl">
+            <button type="button" onClick={() => setBoostIdx((i) => Math.max(0, i - 1))} disabled={boostIdx === 0} aria-label="Make the form smaller">A−</button>
+            <button type="button" onClick={() => setBoostIdx((i) => Math.min(BOOSTS.length - 1, i + 1))} disabled={boostIdx === BOOSTS.length - 1} aria-label="Make the form bigger">A+</button>
+          </span>
+        </div>
+      )}
 
       <div className="pp-zoom" style={{ zoom }}>
         <div className="pp-sheet">
@@ -182,7 +256,9 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                     <label>{t("lName")}<span className="cap">Last Name</span></label><label>{t("fName")}<span className="cap">First Name</span></label>
                     <label>{t("mName")}<span className="cap">Middle Name</span></label><label>{t("suffix")}<span className="cap">Suffix (Jr.,Sr., III)</span></label></div></div>
                 <div className="cl"><b>A.2 Contact Number</b>
-                  <Seg pattern={PCIC_SEG.contact} value={v.contact} onChange={(val) => patch({ contact: val })} disabled={ro} bad={bad("contact")} style={{ marginTop: 4, height: 22 }} /></div>
+                  <div data-zoom data-zoom-off={ro ? "" : undefined}
+                    onClickCapture={tap({ type: "phone", label: LABELS.contact, disabled: ro, get: () => (vRef.current.contact || "").slice(2).replace(/\D/g, ""), set: (d) => patch({ contact: `09${d.padEnd(9, " ")}` }) })}>
+                    <Seg pattern={PCIC_SEG.contact} value={v.contact} onChange={(val) => patch({ contact: val })} disabled={ro} bad={bad("contact")} style={{ marginTop: 4, height: 22 }} /></div></div>
               </div>
               <div className="g bt" style={{ gridTemplateColumns: "75% 25%" }}>
                 <div className="cl"><b>A.3 Address</b>
@@ -215,14 +291,14 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
 
               <div className="sec" style={{ background: "#fff" }}>A.9 &nbsp;In the event of claim, what is your preferred method of receiving indemnity payment? (Kindly indicate account number as applicable)</div>
               <div className={`g bt${bad("pay") ? " bad" : ""}`} style={{ gridTemplateColumns: "16fr 28fr 27fr 29fr" }}>
-                <div className="cl"><label className="ck"><input type="radio" name="pay" value="LandBank or DBP" checked={v.pay === "LandBank or DBP"} disabled={ro} onChange={() => patch({ pay: "LandBank or DBP" })} />LandBank or DBP</label></div>
+                <div className="cl"><label className="ck" data-zoom data-zoom-off={ro ? "" : undefined} onClickCapture={payTap}><input type="radio" name="pay" value="LandBank or DBP" checked={v.pay === "LandBank or DBP"} disabled={ro} onChange={() => patch({ pay: "LandBank or DBP" })} />LandBank or DBP</label></div>
                 <div className="cl">{acct(1, "Account no.")}</div>
-                <div className="cl"><label className="ck"><input type="radio" name="pay" value="Palawan Express" checked={v.pay === "Palawan Express"} disabled={ro} onChange={() => patch({ pay: "Palawan Express" })} />Palawan Express</label></div>
+                <div className="cl"><label className="ck" onClickCapture={payTap}><input type="radio" name="pay" value="Palawan Express" checked={v.pay === "Palawan Express"} disabled={ro} onChange={() => patch({ pay: "Palawan Express" })} />Palawan Express</label></div>
                 <div className="cl">{acct(2, "Account / reference no.")}</div></div>
               <div className="g bt" style={{ gridTemplateColumns: "16fr 28fr 27fr 29fr" }}>
-                <div className="cl"><label className="ck"><input type="radio" name="pay" value="GCash" checked={v.pay === "GCash"} disabled={ro} onChange={() => patch({ pay: "GCash" })} />GCash</label></div>
+                <div className="cl"><label className="ck" onClickCapture={payTap}><input type="radio" name="pay" value="GCash" checked={v.pay === "GCash"} disabled={ro} onChange={() => patch({ pay: "GCash" })} />GCash</label></div>
                 <div className="cl">{acct(3, "Mobile / account no.")}</div>
-                <div className="cl"><label className="ck"><input type="radio" name="pay" value="Others" checked={v.pay === "Others"} disabled={ro} onChange={() => patch({ pay: "Others" })} />Others <span className="s">(Please Specify)</span></label>{t("payOther", "ul i", { disabled: v.pay !== "Others", style: { width: 80 } })}</div>
+                <div className="cl"><label className="ck" onClickCapture={payTap}><input type="radio" name="pay" value="Others" checked={v.pay === "Others"} disabled={ro} onChange={() => patch({ pay: "Others" })} />Others <span className="s">(Please Specify)</span></label>{t("payOther", "ul i", { disabled: v.pay !== "Others", style: { width: 80 } })}</div>
                 <div className="cl">{acct(4, "Account no.")}</div></div>
             </div>
 
@@ -232,7 +308,9 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                 <tbody>
                   <tr><th>Particulars</th>{Array.from({ length: LOT_COUNT }, (_, L) => (
                     <th key={L}>Lot {L + 1} <input className={`ul i${bad(`lot${L}Area`) ? " bad" : ""}`} type="number" step="0.01" min="0" value={v.lots[L].area}
-                      onChange={(e) => setLot(L, { area: e.target.value })} disabled={ro} style={{ width: 60, textAlign: "center" }} /> ha.</th>
+                      onChange={(e) => setLot(L, { area: e.target.value })} disabled={ro} style={{ width: 60, textAlign: "center" }}
+                      data-zoom readOnly={small ? true : undefined}
+                      onClick={tap({ type: "number", step: "0.01", label: `Lot ${L + 1} area (in hectares)`, get: () => vRef.current.lots[L].area ?? "", set: (x) => setLot(L, { area: x }) })} /> ha.</th>
                   ))}</tr>
                   {ROWS.map((row, k) => {
                     const [lab, , , extra, rn] = row;
@@ -246,6 +324,8 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                   <tr><td className="lb">B.12. Desired Amount of Cover</td>
                     <td className="in" colSpan={3} style={{ textAlign: "center" }}><span>(PhP)</span>{" "}
                       <input type="number" min="0" className={bad("cover") ? "bad" : ""} value={v.cover} onChange={(e) => patch({ cover: e.target.value })} disabled={ro}
+                        data-zoom readOnly={small ? true : undefined}
+                        onClick={tap({ type: "number", label: "B.12 Desired amount of cover (PhP)", get: () => vRef.current.cover ?? "", set: (x) => patch({ cover: x }) })}
                         style={{ width: "60%", display: "inline-block", textAlign: "center", borderBottom: "1px solid #000", height: 18 }} /></td></tr>
                 </tbody></table>
 
@@ -262,16 +342,18 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
               <div className="sec">D. &nbsp;COVERAGE (FOR PCIC USE ONLY)</div>
               <div className="sec" style={{ paddingLeft: 16, background: "#f6f6f6" }}><b>D.1</b> <b><u>Source of Premium</u></b></div>
               <div className="g bt" style={{ gridTemplateColumns: "1fr 1fr", fontWeight: "bold" }}>
-                <div className="cl" style={{ padding: "5px 8px" }}><label className="ck"><input type="radio" name="prem" value={PREMIUM[0]} checked={v.prem === PREMIUM[0]} disabled={ro} onChange={() => patch({ prem: PREMIUM[0] })} />Non-<u>Subsidized/Regular</u></label></div>
-                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }}><input type="radio" name="prem" value={PREMIUM[1]} checked={v.prem === PREMIUM[1]} disabled={ro} onChange={() => patch({ prem: PREMIUM[1] })} />Subsidized/<u>CFITF</u> &ndash; NCFRs No.&nbsp;</label>{t("ncfr", "ul", { style: { fontWeight: "bold" } })}</div></div>
+                <div className="cl" style={{ padding: "5px 8px" }}><label className="ck" data-zoom data-zoom-off={ro ? "" : undefined} onClickCapture={premTap}><input type="radio" name="prem" value={PREMIUM[0]} checked={v.prem === PREMIUM[0]} disabled={ro} onChange={() => patch({ prem: PREMIUM[0] })} />Non-<u>Subsidized/Regular</u></label></div>
+                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }} onClickCapture={premTap}><input type="radio" name="prem" value={PREMIUM[1]} checked={v.prem === PREMIUM[1]} disabled={ro} onChange={() => patch({ prem: PREMIUM[1] })} />Subsidized/<u>CFITF</u> &ndash; NCFRs No.&nbsp;</label>{t("ncfr", "ul", { style: { fontWeight: "bold" } })}</div></div>
               <div className="g bt" style={{ gridTemplateColumns: "1fr 1fr", fontWeight: "bold" }}>
-                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }}><input type="radio" name="prem" value={PREMIUM[2]} checked={v.prem === PREMIUM[2]} disabled={ro} onChange={() => patch({ prem: PREMIUM[2] })} />Subsidized/RSBSA &ndash; Ref. No.&nbsp;</label>{t("rsbsaRef", "ul")}</div>
-                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }}><input type="radio" name="prem" value={PREMIUM[3]} checked={v.prem === PREMIUM[3]} disabled={ro} onChange={() => patch({ prem: PREMIUM[3] })} />Others:&nbsp;</label>{t("premOther", "ul")}</div></div>
+                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }} onClickCapture={premTap}><input type="radio" name="prem" value={PREMIUM[2]} checked={v.prem === PREMIUM[2]} disabled={ro} onChange={() => patch({ prem: PREMIUM[2] })} />Subsidized/RSBSA &ndash; Ref. No.&nbsp;</label>{t("rsbsaRef", "ul")}</div>
+                <div className="cl" style={{ padding: "5px 8px", display: "flex", alignItems: "center" }}><label className="ck" style={{ flex: "none" }} onClickCapture={premTap}><input type="radio" name="prem" value={PREMIUM[3]} checked={v.prem === PREMIUM[3]} disabled={ro} onChange={() => patch({ prem: PREMIUM[3] })} />Others:&nbsp;</label>{t("premOther", "ul")}</div></div>
             </div>
            </div>
           </div>
         </div>
       </div>
+
+      {small && zoomCfg && <FieldZoom cfg={zoomCfg} inputRef={zoomInput} onClose={closeZoom} onStep={stepZoom} />}
     </div>
   );
 }
