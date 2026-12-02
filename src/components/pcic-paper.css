@@ -100,12 +100,22 @@
 .pp .readonly input[type=date].empty,.pp .readonly input[type=date].empty:disabled{color:transparent;-webkit-text-fill-color:transparent}
 
 @media (max-width:640px){
-  .pp-bar{font-size:15px}
-  .pp-topbar b{order:-1;flex-basis:100%;text-align:left;font-size:18px}
+  .pp-bar{font-size:15px;gap:8px}
+  .pp-topbar b{order:-1;flex-basis:100%;text-align:left;font-size:17px}
   .pp-topbar .pp-btns,.pp-actions .pp-btns{width:100%}
-  .pp-topbar .pp-btn,.pp-actions .pp-btn{flex:1 1 140px}
+  .pp-topbar .pp-btn{flex:1 1 120px;padding:8px 12px;font-size:15px;touch-action:manipulation}
+  /* keep the three action buttons on one row on most phones; Save stays the widest */
+  .pp-actions{padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .pp-actions .pp-btns{gap:8px}
+  .pp-actions .pp-btn{flex:1 1 92px;padding:8px 10px;font-size:15px;touch-action:manipulation}
+  .pp-actions .pp-btn.pri{flex:1.35 1 132px}
   .pp-help-errs{align-items:stretch}
   .pp-help-errs .pp-btn{width:100%}
+}
+@media (max-width:380px){
+  /* on the smallest phones Cancel + Clear share a row and Save gets its own full-width row */
+  .pp-actions .pp-btn{flex:1 1 calc(50% - 4px)}
+  .pp-actions .pp-btn.pri{flex:1 1 100%}
 }
 
 /* ---- print: ONE long bond sheet ---- */
