@@ -10,10 +10,11 @@ import {
   PCIC_SEG, CROPS, APP_TYPES, CATEGORIES, SEXES, CIVILS, PAYMENTS, PLANTING, LAND, TENURE, PREMIUM, LOT_COUNT,
   applyDeps, isHvc, isRenewal, isBorrowing, payIndex,
 } from "../lib/pcicForm";
-
+ 
 const LOGO = "/pcic-logo.png";
 const SHEET_PX = 8.5 * 96; // long bond is 8.5in wide
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const BOOSTS = [1, 1.4, 1.9, 2.5];   // A+ / A− zoom steps for the whole sheet (screen only)
 
 // names shown at the top of the big phone editor
 const LABELS = {
@@ -68,12 +69,42 @@ const ROWS = [
 export default function PcicPaper({ values: v, setValues, errors = {}, readOnly = false }) {
   const wrap = useRef(null);
   const [fit, setFit] = useState(1);              // zoom that makes the 8.5in sheet fit the screen width
-  const zoom = fit;
+  const [boostIdx, setBoostIdx] = useState(0);      // the person pressed A+ to enlarge the whole sheet
+  const zoom = Math.min(2.5, fit * BOOSTS[boostIdx]);
   // Every editable box opens the big editor (even when it already has an answer),
   // so changing a filled-in box works the same way as filling an empty one.
   const small = !readOnly;
   const [zoomCfg, setZoomCfg] = useState(null);
   const zoomInput = useRef(null);
+  const sizeBarRef = useRef(null);
+  const [sizeBarVisible, setSizeBarVisible] = useState(true);
+  const zoomOut = () => setBoostIdx((i) => Math.max(0, i - 1));
+  const zoomIn = () => setBoostIdx((i) => Math.min(BOOSTS.length - 1, i + 1));
+
+  // Keep a size control on screen even when the helper bar at the top is scrolled away.
+  useEffect(() => {
+    const el = sizeBarRef.current;
+    if (!el) return undefined;
+    let io;
+    const check = () => {
+      const r = el.getBoundingClientRect();
+      setSizeBarVisible(r.bottom > 72 && r.top < window.innerHeight); // 72px = app's sticky top bar
+    };
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(([entry]) => setSizeBarVisible(entry.isIntersecting), {
+        rootMargin: "-72px 0px 0px 0px",
+      });
+      io.observe(el);
+    }
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    check();
+    return () => {
+      io?.disconnect();
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, []);
 
   // shrink the 8.5in sheet to fit narrow screens (printing always resets to 100%)
   useEffect(() => {
@@ -219,6 +250,28 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
     <div className={`pp${ro ? " readonly" : ""}${small ? " pp-tap" : ""}`} ref={wrap}>
       {/* long bond paper: 8.5in x 13in, no margins — only while this form is on screen */}
       <style>{"@page{size:8.5in 13in;margin:0}"}</style>
+
+      <div className="pp-mobilebar no-print" ref={sizeBarRef}>
+        <span className="pp-tip">
+          <i className="fa-solid fa-circle-info"></i>{" "}
+          {ro
+            ? <>Use <b>A+</b> to make the form easier to read, then scroll sideways to see the whole sheet.</>
+            : <><b>Easy way:</b> click or tap any box to fill it in or change it in a big, easy-to-read window. Use <b>A+</b> to enlarge the whole form. Red boxes still need an answer.</>}
+        </span>
+        <span className="pp-zoomctl" role="group" aria-label="Form size">
+          <button type="button" onClick={zoomOut} disabled={boostIdx === 0} aria-label="Make the form smaller">A−</button>
+          <button type="button" onClick={zoomIn} disabled={boostIdx === BOOSTS.length - 1} aria-label="Make the form bigger">A+</button>
+        </span>
+      </div>
+
+      {!sizeBarVisible && (
+        <div className="pp-sizefloat no-print" role="group" aria-label="Form size">
+          <span className="pp-sizefloat-lbl">Form size</span>
+          <button type="button" onClick={zoomOut} disabled={boostIdx === 0} aria-label="Make the form smaller">A−</button>
+          <span className="pp-sizefloat-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
+          <button type="button" onClick={zoomIn} disabled={boostIdx === BOOSTS.length - 1} aria-label="Make the form bigger">A+</button>
+        </div>
+      )}
 
       <div className="pp-zoom" style={{ zoom }}>
         <div className="pp-sheet">
