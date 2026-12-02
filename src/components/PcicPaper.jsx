@@ -14,7 +14,6 @@ import {
 const LOGO = "/pcic-logo.png";
 const SHEET_PX = 8.5 * 96; // long bond is 8.5in wide
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const BOOSTS = [1, 1.4, 1.9, 2.5];   // phone: A+ / A- zoom steps for the whole sheet
 
 // names shown at the top of the big phone editor
 const LABELS = {
@@ -28,6 +27,12 @@ const LABELS = {
   appDate: "Date of application", dob: "A.4 Date of birth", bBirth: "Primary beneficiary: birthdate", gBirth: "Guardian: birthdate", signDate: "Date signed",
   crop: "Crop (choose only one)", appType: "Application type", category: "Farmer category", sex: "A.5 Sex", civil: "A.7 Civil status",
   contact: "A.2 Contact number",
+  north: "B.2 Boundaries: North", east: "B.2 Boundaries: East", south: "B.2 Boundaries: South", west: "B.2 Boundaries: West",
+  geo: "B.3 GeoRef ID / Farm ID", variety: "B.4 Variety", plant: "B.5 Planting method", sow: "B.6 Date of sowing",
+  planting: "B.7 Date of planting", harvest: "B.8 Date of harvest", trees: "B.9 Number of trees / hills",
+  land: "B.10 Land category", tenure: "B.11 Tenurial status", cover: "B.12 Desired amount of cover (PhP)",
+  acct1: "LandBank / DBP: account no.", acct2: "Palawan Express: account / reference no.",
+  acct3: "GCash: mobile / account no.", acct4: "Others: account no.",
 };
 const prettyDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}` : "");
 
@@ -63,9 +68,10 @@ const ROWS = [
 export default function PcicPaper({ values: v, setValues, errors = {}, readOnly = false }) {
   const wrap = useRef(null);
   const [fit, setFit] = useState(1);              // zoom that makes the 8.5in sheet fit the screen width
-  const [boostIdx, setBoostIdx] = useState(0);      // phone: the person pressed A+ to enlarge the whole sheet
-  const zoom = Math.min(1, fit * BOOSTS[boostIdx]);
-  const small = !readOnly && zoom < 0.9;            // phone-size: tapping a field opens the big editor
+  const zoom = fit;
+  // Every editable box opens the big editor (even when it already has an answer),
+  // so changing a filled-in box works the same way as filling an empty one.
+  const small = !readOnly;
   const [zoomCfg, setZoomCfg] = useState(null);
   const zoomInput = useRef(null);
 
@@ -214,16 +220,6 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
       {/* long bond paper: 8.5in x 13in, no margins — only while this form is on screen */}
       <style>{"@page{size:8.5in 13in;margin:0}"}</style>
 
-      {fit < 0.95 && (
-        <div className="pp-mobilebar no-print">
-          <span className="pp-tip">{ro ? "Use A+ to make the form bigger, then scroll sideways." : <>Tap any box to fill it in a <b>big, easy-to-read</b> window. Or use <b>A+</b> to enlarge the whole form.</>}</span>
-          <span className="pp-zoomctl">
-            <button type="button" onClick={() => setBoostIdx((i) => Math.max(0, i - 1))} disabled={boostIdx === 0} aria-label="Make the form smaller">A−</button>
-            <button type="button" onClick={() => setBoostIdx((i) => Math.min(BOOSTS.length - 1, i + 1))} disabled={boostIdx === BOOSTS.length - 1} aria-label="Make the form bigger">A+</button>
-          </span>
-        </div>
-      )}
-
       <div className="pp-zoom" style={{ zoom }}>
         <div className="pp-sheet">
           <div className="page" ref={pageRef}>
@@ -235,7 +231,7 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
             <div className="ttl"><b>APPLICATION FOR CROP INSURANCE</b><small>(Individual Application)</small></div>
             <div className="kind">Kindly fill out all entries and tick all boxes (&#10003;) as appropriate</div>
 
-            <div className="bx">
+            <div className="bx" id="pp-crop">
               <div className="g ctr" style={{ gridTemplateColumns: "23fr 18fr 12.5fr 35.5fr 11fr", fontWeight: "bold", fontSize: 10.5, lineHeight: 1.05 }}>
                 <div className="cl">CROP<br /><span style={{ fontWeight: "normal" }}>(Choose only one)</span></div>
                 <div className="cl" style={{ paddingTop: 6 }}>APPLICATION TYPE</div>
@@ -249,7 +245,7 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                 <div className="cl">{rg("category", CATEGORIES, { cls: "col" })}<div>&nbsp;&nbsp;&nbsp;&nbsp;Lender: {t("lender", "ul i", { disabled: !bor, style: { width: "75%" } })}</div></div>
                 <div className="cl" style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>{dt("appDate")}<span className="cap" style={{ textAlign: "right" }}>(mm/dd/yyyy)</span></div></div>
 
-              <div className="sec">A. BASIC FARMER INFORMATION</div>
+              <div className="sec" id="pp-farmer">A. BASIC FARMER INFORMATION</div>
               <div className="g" style={{ gridTemplateColumns: "75% 25%" }}>
                 <div className="cl" style={{ paddingBottom: 1 }}><b>A.1 Name</b>
                   <div className="g" style={{ gridTemplateColumns: "repeat(4,1fr)", gap: "0 14px", marginTop: 8 }}>
@@ -289,7 +285,7 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                     <label>{t("gM")}<span className="cap">Middle Name</span></label><label>{t("gS")}<span className="cap">Suffix (Jr., Sr., III)</span></label></div></div></div></div>
                 <div className="cl">Relationship to Applicant {t("gRel", "ul i", { style: { width: 80 } })}<br />Birthdate {dt("gBirth", { width: 100, display: "inline-block" })}</div></div>
 
-              <div className="sec" style={{ background: "#fff" }}>A.9 &nbsp;In the event of claim, what is your preferred method of receiving indemnity payment? (Kindly indicate account number as applicable)</div>
+              <div className="sec" id="pp-pay" style={{ background: "#fff" }}>A.9 &nbsp;In the event of claim, what is your preferred method of receiving indemnity payment? (Kindly indicate account number as applicable)</div>
               <div className={`g bt${bad("pay") ? " bad" : ""}`} style={{ gridTemplateColumns: "16fr 28fr 27fr 29fr" }}>
                 <div className="cl"><label className="ck" data-zoom data-zoom-off={ro ? "" : undefined} onClickCapture={payTap}><input type="radio" name="pay" value="LandBank or DBP" checked={v.pay === "LandBank or DBP"} disabled={ro} onChange={() => patch({ pay: "LandBank or DBP" })} />LandBank or DBP</label></div>
                 <div className="cl">{acct(1, "Account no.")}</div>
@@ -303,7 +299,7 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
             </div>
 
             <div className="bx bxb">
-              <div className="sec"><b>B. FARM INFORMATION</b> [Use separate sheet/s of application paper if more than three (3) lots] [If Application Type is for renewal fill up only B.4 to B.12]</div>
+              <div className="sec" id="pp-farm"><b>B. FARM INFORMATION</b> [Use separate sheet/s of application paper if more than three (3) lots] [If Application Type is for renewal fill up only B.4 to B.12]</div>
               <table className="fm"><colgroup><col width="23%" /><col width="26%" /><col width="25%" /><col width="26%" /></colgroup>
                 <tbody>
                   <tr><th>Particulars</th>{Array.from({ length: LOT_COUNT }, (_, L) => (
@@ -329,7 +325,7 @@ export default function PcicPaper({ values: v, setValues, errors = {}, readOnly 
                         style={{ width: "60%", display: "inline-block", textAlign: "center", borderBottom: "1px solid #000", height: 18 }} /></td></tr>
                 </tbody></table>
 
-              <div className="sec" style={{ fontWeight: "bold" }}>C. &nbsp;CERTIFICATION AND DATA PRIVACY CONSENT STATEMENT (Kindly check the boxes if you agree)</div>
+              <div className="sec" id="pp-sign" style={{ fontWeight: "bold" }}>C. &nbsp;CERTIFICATION AND DATA PRIVACY CONSENT STATEMENT (Kindly check the boxes if you agree)</div>
               <div className="cons"><div className="cl" style={{ borderLeft: 0 }}>
                 <p>{cb("cert1", "I hereby certify that the foregoing answers and statements are complete, true and correct. If the application is approved, the insurance shall be deemed based upon the statements contained herein. I further agree that PCIC reserves the right to reject and/or void the insurance if found that there is fraud/concealment/misrepresentation on this statement material to the risk.", { style: { alignItems: "flex-start", whiteSpace: "normal" } })}</p>
                 <p>{cb("cert2", "By submitting this application, I hereby consent to the collection, use, processing, and disclosure of my sensitive personal data in accordance with the Data Privacy Act of 2012.", { style: { alignItems: "flex-start", whiteSpace: "normal" } })}</p>

@@ -19,11 +19,13 @@ export default function PcicApplication({ onCancel, onSaved }) {
   const [errList, setErrList] = useState([]);
   const [saving, setSaving] = useState(false);
   // after the first try, a field stays red only until it is filled in
-  const errors = Object.fromEntries((errList.length ? validate(values) : []).map((e) => [e.key, true]));
+  const liveErrors = errList.length ? validate(values) : [];
+  const errors = Object.fromEntries(liveErrors.map((e) => [e.key, true]));
+  // a server/save error has no box to highlight, so keep showing it until the next try
+  const shownErrors = errList.some((e) => e.key === "_save") ? errList : liveErrors;
 
-  const showErrors = (list) => {
-    setErrList(list);
-    // no message list: the fields that still need filling in turn red; jump to the first one
+  const focusFirstBad = () => {
+    // the boxes that still need filling in turn red; jump to the first one
     setTimeout(() => {
       const el = document.querySelector(".pp .bad");
       if (!el) return;
@@ -31,6 +33,10 @@ export default function PcicApplication({ onCancel, onSaved }) {
       const f = el.matches("input,select,textarea") ? el : el.querySelector("input,select,textarea");
       f?.focus?.({ preventScroll: true });
     }, 80);
+  };
+  const showErrors = (list) => {
+    setErrList(list);
+    focusFirstBad();
   };
   const cancel = () => { if (confirm(tr("Close the form without saving?"))) onCancel(); };
   const clearForm = () => { if (confirm(tr("Clear all entries in this form?"))) { setValues(emptyValues()); setErrList([]); } };
@@ -70,20 +76,35 @@ export default function PcicApplication({ onCancel, onSaved }) {
 
   return (
     <section className="pp">
-      <div className="pp-bar">
-        <button className="pp-btn" onClick={cancel}>{tr("← Back")}</button>
+      <div className="pp-bar pp-topbar">
+        <button className="pp-btn" type="button" onClick={cancel}>{tr("← Back")}</button>
         <b>{tr("PCIC — Application for Crop Insurance")}</b>
-        <div className="pp-btns"><button className="pp-btn" onClick={() => window.print()}>{tr("Print")}</button></div>
+        <div className="pp-btns"><button className="pp-btn" type="button" onClick={() => window.print()}>{tr("Print")}</button></div>
       </div>
 
+      {shownErrors.length > 0 && (
+        <div className="pp-help-errs no-print" role="alert">
+          <div>
+            <b><i className="fa-solid fa-circle-exclamation"></i> {tr("Please check the form again")}</b>
+            <span>{
+              shownErrors[0].key === "_save"
+                ? shownErrors[0].msg
+                : `${shownErrors.length} ${shownErrors.length === 1 ? tr("box is") : tr("boxes are")} ${tr("marked in red below.")} ${shownErrors[0].msg}`
+            }</span>
+          </div>
+          {shownErrors[0].key !== "_save" && (
+            <button className="pp-btn" type="button" onClick={focusFirstBad}>{tr("Go to first box")}</button>
+          )}
+        </div>
+      )}
 
       <PcicPaper values={values} setValues={setValues} errors={errors} />
 
-      <div className="pp-bar" style={{ position: "sticky", bottom: 0, background: "#f1f1f1", border: "1px solid #999", borderRadius: 4, padding: "8px 12px", justifyContent: "flex-end", zIndex: 5 }}>
+      <div className="pp-bar pp-actions no-print">
         <div className="pp-btns">
           <button className="pp-btn" type="button" onClick={cancel}>{tr("Cancel")}</button>
           <button className="pp-btn" type="button" onClick={clearForm}>{tr("Clear Form")}</button>
-          <button className="pp-btn pri" type="button" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save Application"}</button>
+          <button className="pp-btn pri" type="button" onClick={save} disabled={saving}>{saving ? tr("Saving…") : tr("Save Application")}</button>
         </div>
       </div>
     </section>
@@ -94,9 +115,10 @@ export default function PcicApplication({ onCancel, onSaved }) {
 export function PcicView({ saved, onBack }) {
   return (
     <section className="pp">
-      <div className="pp-bar">
-        <button className="pp-btn" onClick={onBack}>{tr("← Back")}</button>
-        <div className="pp-btns"><button className="pp-btn pri" onClick={() => window.print()}>{tr("Print (1 long bond sheet)")}</button></div>
+      <div className="pp-bar pp-topbar">
+        <button className="pp-btn" type="button" onClick={onBack}>{tr("← Back")}</button>
+        <b>{tr("PCIC — Application for Crop Insurance")}</b>
+        <div className="pp-btns"><button className="pp-btn pri" type="button" onClick={() => window.print()}>{tr("Print (1 long bond sheet)")}</button></div>
       </div>
       <PcicPaper values={valuesFromSaved(saved)} readOnly />
     </section>
