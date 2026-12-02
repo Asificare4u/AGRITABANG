@@ -10,7 +10,7 @@ import {
   PCIC_SEG, CROPS, APP_TYPES, CATEGORIES, SEXES, CIVILS, PAYMENTS, PLANTING, LAND, TENURE, PREMIUM, LOT_COUNT,
   applyDeps, isHvc, isRenewal, isBorrowing, payIndex,
 } from "../lib/pcicForm";
-
+ 
 const LOGO = "/pcic-logo.png";
 const SHEET_PX = 8.5 * 96; // long bond is 8.5in wide
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
