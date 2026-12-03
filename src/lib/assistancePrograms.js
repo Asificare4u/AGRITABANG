@@ -185,6 +185,7 @@ export function notificationPath(n, role) {
     crop: `/${role}/crops`,                    // farmer: result of a crop registration            -> Crop Registration
     yield: `/${role}/yield`,                   // admin: Harvest Reports · farmer: My Harvest Records
     insurance: `/${role}/insurance`,           // admin: a farmer filed a claim · farmer: result of the claim
+    policy: `/${role}/policies`,               // president published a new association policy -> Association Policies
   };
   if (n.category && byCategory[n.category]) return byCategory[n.category];
   // notifications saved before categories existed: decide from the wording
