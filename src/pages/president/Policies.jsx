@@ -78,6 +78,31 @@ export default function Policies() {
     } else {
       const next = hasOrder ? Math.max(0, ...rows.map((r) => Number(r.sort_order) || 0)) + 1 : undefined;
       ({ error } = await supabase.from("policies").insert({ ...body, icon: "fa-scroll", created_by: profile.id, ...(hasOrder ? { sort_order: next } : {}) }));
+      if (!error) {
+        // Notify farmers: bell notification that links to the Association Policies page
+        try {
+          const who = profile?.full_name || "Association President";
+          const safeTitle = String(form.title.trim())
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const message = `<b>${who}</b> posted a new policy: ${safeTitle}`;
+          let farmerQuery = supabase.from("farmers").select("id");
+          if (body.association_id) farmerQuery = farmerQuery.eq("association_id", body.association_id);
+          const { data: farmers } = await farmerQuery;
+          if (farmers && farmers.length) {
+            await supabase.from("notifications").insert(
+              farmers.map((f) => ({
+                recipient_id: f.id,
+                icon: "fa-scroll",
+                message,
+                category: "policy",
+              }))
+            );
+          }
+        } catch (notifyErr) {
+          // Never fail a policy publish because notification delivery failed
+          console.error("Policy notification delivery failed:", notifyErr);
+        }
+      }
     }
     setSaving(false);
     if (error) {
