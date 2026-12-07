@@ -144,7 +144,6 @@ export default function FarmerInsurance() {
   return (
     <section>
       <div className="view-head"><h2><i className="fa-solid fa-shield-heart"></i> {tr("Crop Insurance Records")}</h2><button className="btn-primary" onClick={() => setScreen("new")}><i className="fa-solid fa-plus"></i> {tr("Register Crop")}</button></div>
-      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> {tr("Register Crop opens the PCIC Application for Crop Insurance (one long bond sheet). Register crops before any damage occurs to establish insurance eligibility. Expired and past policies stay visible below for your records.")}</p>
       <div className="qual-box">
         <b>{tr("How New Registration vs. Renewal is decided")}</b>
         <p style={{ margin: 0 }}>{tr("If this is the first time you're insuring a given crop, it's recorded as a")} <b>{tr("New Registration")}</b>{tr(". If you already have any previous record for that same crop (active, expired, claimed, or cancelled), registering it again is treated as a")} <b>{tr("Renewal")}</b> {tr("— this applies to every farmer with prior history, not only certain members. You cannot start a new registration for a crop while an active policy for it is still in effect; wait for it to expire, be claimed, or be cancelled first.")}</p>
@@ -173,7 +172,6 @@ export default function FarmerInsurance() {
       </div>
 
       <h3 style={{ margin: "22px 0 8px", fontSize: "1rem" }}><i className="fa-solid fa-file-invoice-dollar"></i> My Insurance Claims</h3>
-      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> Had damage from a calamity? Open a policy above (the eye button) and press <b>File a crop insurance claim</b>. You only claim the part of your farm that was damaged, and you can print the claim form.</p>
       <div className="table-panel">
         <table className="data-table">
           <thead><tr><th>Claim No.</th><th>Crop</th><th>Calamity</th><th>Date</th><th>Damaged</th><th>Assistance</th><th>Status</th><th></th></tr></thead>

@@ -1,0 +1,123 @@
+/* ============================================================================
+   Farmer tables — phone / small-screen card view (ALL farmer tables).
+
+   On phones and narrow tablets (<= 800px) every .data-table inside a
+   .table-panel that has the .ft-cards class (added by useTableCards) turns
+   into cards, so EVERY column is visible at once — no sideways sliding.
+   The column titles come from data-label on each cell.
+
+   On wider screens the .ft-cards class is not added, so the normal table
+   (with its horizontal scroll if ever needed) is kept.
+   ============================================================================ */
+
+/* The card view only ever applies while narrow; this guard keeps desktop safe
+   even if the class lingers during a resize. */
+@media (max-width: 800px) {
+  .table-panel.ft-cards {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    overflow: visible;      /* no inner scroll box */
+  }
+
+  .ft-cards .data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;           /* override the default 560px min-width */
+  }
+
+  .ft-cards .data-table thead {
+    display: none;          /* header row is replaced by per-cell labels */
+  }
+
+  .ft-cards .data-table tbody {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  }
+
+  .ft-cards .data-table tr {
+    display: block;
+    background: var(--white);
+    border: 2px solid var(--sage-pale);
+    border-radius: var(--radius-md);
+    padding: 4px 18px 14px;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .ft-cards .data-table tr:hover {
+    background: var(--white);
+  }
+
+  .ft-cards .data-table tr.ft-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .ft-cards .data-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    text-align: right;
+    padding: 11px 0;
+    border-bottom: 1px dashed var(--cream-2);
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+  }
+
+  /* the column title, pulled from data-label */
+  .ft-cards .data-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 46%;
+  }
+
+  /* first column becomes the card heading */
+  .ft-cards .data-table td.ft-title {
+    display: block;
+    text-align: left;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--forest-deep);
+    border-bottom: 2px solid var(--sage-pale);
+    padding: 14px 0 12px;
+  }
+
+  .ft-cards .data-table td.ft-title::before {
+    display: none;
+  }
+
+  /* last column (action buttons) */
+  .ft-cards .data-table td.ft-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: none;
+    padding-top: 14px;
+  }
+
+  .ft-cards .data-table td.ft-actions::before {
+    display: none;
+  }
+
+  .ft-cards .data-table td.ft-actions > * {
+    flex: 1 1 auto;
+  }
+
+  /* "No records yet." row */
+  .ft-cards .data-table tr.ft-empty td {
+    display: block;
+    text-align: center;
+    border: none;
+    padding: 14px 0;
+    color: var(--ink-soft);
+  }
+
+  .ft-cards .data-table tr.ft-empty td::before {
+    display: none;
+  }
+}

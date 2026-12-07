@@ -126,7 +126,6 @@ export default function FarmerYield() {
           <a href="#" onClick={(e) => { e.preventDefault(); navigate("/farmer/crops"); }}>Go to Crop Registration</a>
         </p>
       )}
-      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> {tr("Track your progress:")} <b>{tr("Pending")}</b> {tr("means submitted and awaiting ADMIN review,")} <b>{tr("Verified")}</b> {tr("means confirmed,")} <b>{tr("Rejected")}</b> {tr("means it needs correction.")} Typed something wrong? Use Edit — the corrected report goes back to the admin for verification.</p>
       <div className="table-panel">
         <table className="data-table">
           <thead><tr><th>{tr("Crop / Plant Name")}</th><th>{tr("Season")}</th><th>{tr("Quantity")}</th><th>{tr("Unit")}</th><th>{tr("Harvest Date")}</th><th>{tr("Status")}</th><th></th></tr></thead>

@@ -103,22 +103,27 @@ export default function FarmerCrops() {
   return (
     <section>
       <div className="view-head"><h2><i className="fa-solid fa-tractor"></i> {tr("Crop Registration")}</h2><button className="btn-primary" onClick={() => setScreen("new")}><i className="fa-solid fa-plus"></i> {tr("Register Crop")}</button></div>
-      <p className="hint-text"><i className="fa-solid fa-circle-info"></i> <span>{tr("Register Crop opens the PCIC Application for Crop Insurance (one long bond sheet). A newly registered crop is Pending until the MAO verifies it — only verified crops count toward assistance eligibility. Need to change something (wrong plant, area, date…)? Press")} <b>{tr("Request change")}</b> {tr("on that crop and give a reason. It is sent to the admin's Crop Approval page and the crop goes back to Pending until it is approved. Registrations can't be deleted.")}</span></p>
-      <div className="table-panel">
+      <div className="table-panel crops-table">
         <table className="data-table">
           <thead><tr><th>{tr("Crop / Plant Name")}</th><th>{tr("Area (ha)")}</th><th>{tr("Planting Date")}</th><th>{tr("Expected Harvest")}</th><th>{tr("Variety")}</th><th>{tr("Land Category")}</th><th>{tr("Tenurial Status")}</th><th>{tr("Verification")}</th><th>{tr("Insurance")}</th><th></th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={10} style={{ textAlign: "center", color: "var(--ink-soft)" }}>{tr("No crops registered yet.")}</td></tr>}
+            {rows.length === 0 && <tr className="ft-empty"><td colSpan={10} style={{ textAlign: "center", color: "var(--ink-soft)" }}>{tr("No crops registered yet.")}</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>{r.crop_name}</td><td>{r.area}</td><td>{r.planting_date}</td><td>{registeredHarvestDate(r) || "—"}</td><td>{r.variety || "—"}</td><td>{r.land_category || "—"}</td><td>{r.tenurial_status || "—"}</td>
-                <td>
+                <td className="ft-title" data-label={tr("Crop / Plant Name")}>{r.crop_name}</td>
+                <td data-label={tr("Area (ha)")}>{r.area}</td>
+                <td data-label={tr("Planting Date")}>{r.planting_date}</td>
+                <td data-label={tr("Expected Harvest")}>{registeredHarvestDate(r) || "—"}</td>
+                <td data-label={tr("Variety")}>{r.variety || "—"}</td>
+                <td data-label={tr("Land Category")}>{r.land_category || "—"}</td>
+                <td data-label={tr("Tenurial Status")}>{r.tenurial_status || "—"}</td>
+                <td data-label={tr("Verification")}>
                   <StatusBadge status={r.status || "Pending"} />
                   {r.status === "Rejected" && r.remarks && <div style={{ fontSize: ".68rem", color: "var(--ink-soft)", marginTop: 2 }}>{tr("MAO:")} {r.remarks}</div>}
                   {r.last_edit_reason && <div style={{ fontSize: ".68rem", color: "var(--ink-soft)", marginTop: 2 }}>{tr("Edited:")} {r.last_edit_reason}</div>}
                 </td>
-                <td><InsuredBadge insured={insuredCrops.has(r.crop_name)} /></td>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td data-label={tr("Insurance")}><InsuredBadge insured={insuredCrops.has(r.crop_name)} /></td>
+                <td className="ft-actions" style={{ whiteSpace: "nowrap" }}>
                   {r.pcic_application && <button className="btn-ghost" title={tr("View / Print PCIC form")} onClick={() => setScreen({ saved: r.pcic_application })}><i className="fa-solid fa-file-lines"></i></button>}{" "}
                   <button className="btn-ghost" title={tr("Ask the admin to change this crop (a reason is required)")} aria-label={tr("Request change")} onClick={() => openEdit(r)}><i className="fa-solid fa-file-circle-plus"></i> {tr("Request change")}</button>
                 </td>
