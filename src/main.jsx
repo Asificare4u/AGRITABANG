@@ -10,6 +10,7 @@ import { hasSupabaseEnv } from "./lib/supabaseClient";
 import "./index.css";
 import "./form-borders.css";
 import "./responsive.css";
+import "./tableCards.css";
 
 // Shown instead of a blank white page when the .env file is missing.
 function MissingEnv() {

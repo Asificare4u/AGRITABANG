@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { tr } from "../lib/i18n";
 import "./backBar.css";
 import { useSessionGuard } from "../lib/sessions";
+import useTableCards from "../lib/useTableCards";
 
 const ROLE_LABEL = { farmer: "Registered Farmer", admin: "MAO Personnel", president: "Association President" };
 const PROFILE_PATH = { farmer: "/farmer/profile", admin: "/admin/profile", president: "/president/profile" };
@@ -34,6 +35,7 @@ function BackBar({ role }) {
 
 export default function Layout({ role }) {
   useSessionGuard(); // registers this device's session; signs out if it was terminated elsewhere
+  useTableCards(role === "farmer"); // farmer tables become cards on phones (all columns visible)
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { logout } = useAuth();

@@ -9,7 +9,6 @@ import Modal from "../../components/Modal.jsx";
 import { CROP_LIST } from "../../lib/businessRules";
 import PcicApplication, { PcicView } from "./PcicApplication.jsx";
 import { tr } from "../../lib/i18n";
-import "./crops.css";
 
 const OTHER = "__other";
 const REASONS = [
