@@ -1,0 +1,119 @@
+/* ============================================================================
+   Crop Registration table — phone / small-screen card view.
+
+   On wide screens the table stays a normal table. On phones (and narrow
+   tablets) each crop becomes a card so EVERY column is visible at once —
+   no sideways sliding. The column titles come from data-label on each cell.
+   Scoped to .crops-table so no other page is affected.
+   ============================================================================ */
+
+@media (max-width: 800px) {
+  .table-panel.crops-table {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .crops-table .data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;          /* override the default 560px min-width */
+  }
+
+  .crops-table .data-table thead {
+    display: none;         /* header row is replaced by per-cell labels */
+  }
+
+  .crops-table .data-table tbody {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  }
+
+  .crops-table .data-table tr {
+    display: block;
+    background: var(--white);
+    border: 2px solid var(--sage-pale);
+    border-radius: var(--radius-md);
+    padding: 4px 18px 14px;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .crops-table .data-table tr:hover {
+    background: var(--white);
+  }
+
+  .crops-table .data-table tr.ft-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .crops-table .data-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    text-align: right;
+    padding: 11px 0;
+    border-bottom: 1px dashed var(--cream-2);
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+    font-family: var(--font-body);
+  }
+
+  /* the column title, pulled from data-label */
+  .crops-table .data-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 46%;
+  }
+
+  /* first column becomes the card heading */
+  .crops-table .data-table td.ft-title {
+    display: block;
+    text-align: left;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--forest-deep);
+    border-bottom: 2px solid var(--sage-pale);
+    padding: 14px 0 12px;
+  }
+
+  .crops-table .data-table td.ft-title::before {
+    display: none;
+  }
+
+  /* last column (action buttons) */
+  .crops-table .data-table td.ft-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: none;
+    padding-top: 14px;
+  }
+
+  .crops-table .data-table td.ft-actions::before {
+    display: none;
+  }
+
+  .crops-table .data-table td.ft-actions > * {
+    flex: 1 1 auto;
+  }
+
+  /* "No crops registered yet." row */
+  .crops-table .data-table tr.ft-empty td {
+    display: block;
+    text-align: center;
+    border: none;
+    padding: 14px 0;
+    color: var(--ink-soft);
+  }
+
+  .crops-table .data-table tr.ft-empty td::before {
+    display: none;
+  }
+}
