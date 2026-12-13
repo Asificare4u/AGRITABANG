@@ -10,7 +10,7 @@ import { notificationPath } from "../lib/assistancePrograms";
 import { tr } from "../lib/i18n";
 import "./notifPanel.css";
 
-export default function Topbar({ onOpenMobileMenu, roleLabel, profilePath }) {
+export default function Topbar({ onOpenMobileMenu, onOpenPrivacy, roleLabel, profilePath }) {
   const { profile, role, logout, farmer } = useAuth();
   // farmers keep their photo on the farmer record; admin / president on their profile
   const photo = role === "farmer" ? farmer?.photo_url : profile?.avatar_url;
@@ -161,6 +161,11 @@ export default function Topbar({ onOpenMobileMenu, roleLabel, profilePath }) {
                   </div>
                 )}
               </>
+            )}
+            {onOpenPrivacy && (
+              <a href="#" onClick={(e) => { e.preventDefault(); setAvatarOpen(false); onOpenPrivacy(); }}>
+                <i className="fa-solid fa-user-shield"></i> {tr("Data Privacy Statement")}
+              </a>
             )}
             <a href="#" className="avatar-logout" onClick={async (e) => { e.preventDefault(); await logout(); navigate("/login"); }}><i className="fa-solid fa-right-from-bracket"></i> {tr("Logout")}</a>
           </div>

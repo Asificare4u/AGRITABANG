@@ -62,7 +62,7 @@ export const NAV = {
 
 const ROLE_LABEL = { farmer: "Farmer Access", admin: "ADMIN Access", president: "President Access" };
 
-export default function Sidebar({ role, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, onLogout }) {
+export default function Sidebar({ role, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, onOpenPrivacy, onLogout }) {
   const location = useLocation();
   const items = NAV[role] || [];
   const initialOpen = {};
@@ -143,7 +143,14 @@ export default function Sidebar({ role, collapsed, onToggleCollapse, mobileOpen,
           <div className="ring-mini" aria-hidden="true">
             <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="3" /><circle cx="20" cy="20" r="16" fill="none" stroke="#C89B3C" strokeWidth="3" strokeDasharray="100.5" strokeDashoffset="30" strokeLinecap="round" /></svg>
           </div>
-          <p>{tr("Barangay Lindaban")}<br /><span>{tr("Manolo Fortich, Bukidnon")}</span></p>
+          <div>
+            <p>{tr("Barangay Lindaban")}<br /><span>{tr("Manolo Fortich, Bukidnon")}</span></p>
+            {onOpenPrivacy && (
+              <button type="button" className="sidebar-privacy-btn" onClick={onOpenPrivacy}>
+                <i className="fa-solid fa-user-shield" aria-hidden="true"></i> {tr("Data Privacy Statement")}
+              </button>
+            )}
+          </div>
         </div>
       </aside>
     </>

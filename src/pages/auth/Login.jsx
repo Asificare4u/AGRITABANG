@@ -6,6 +6,7 @@ import LoginAbout from "../../components/LoginAbout.jsx";
 import PasswordField from "../../components/PasswordField.jsx";
 import SavedAccounts from "../../components/SavedAccounts.jsx";
 import ForgotPassword from "../../components/ForgotPassword.jsx";
+import DataPrivacyModal from "../../components/DataPrivacyModal.jsx";
 import { saveAccount } from "../../lib/savedAccounts";
 
 export default function Login() {
@@ -19,19 +20,19 @@ export default function Login() {
   const [savedTick, setSavedTick] = useState(0);
   const [mode, setMode] = useState("login"); // "login" or "reset" (forgot password)
   const [notice, setNotice] = useState("");
-  // The saved accounts list is hidden. It floats under the Email or Password box only while the user is in that box.
-  const [savedFor, setSavedFor] = useState(null);   // "email", "password" or null (hidden)
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  // The saved accounts list is hidden. It floats under the Password box only while the user is in that box.
+  const [savedFor, setSavedFor] = useState(null);   // "password" or null (hidden)
   const floatRef = useRef(null);
   const quietRef = useRef(false);                   // true for a moment after an account is picked, so the list does not pop open again
 
-  // the Email / Password boxes of this form (each one sits inside a [data-field] wrapper)
-  const isLoginBox = (t) => !!t && t.tagName === "INPUT" && !!t.closest("[data-field]") && t.type !== "checkbox";
-  const boxOf = (t) => t.closest("[data-field]")?.dataset.field;
+  // the Password box of this form (sits inside a [data-field="password"] wrapper)
+  const isPasswordBox = (t) => !!t && t.tagName === "INPUT" && t.closest("[data-field]")?.dataset.field === "password" && t.type !== "checkbox";
 
   // close the floating list: click anywhere else, move to another control, or press Esc
   useEffect(() => {
     if (!savedFor) return undefined;
-    const inside = (t) => !!t && ((floatRef.current && floatRef.current.contains(t)) || isLoginBox(t));
+    const inside = (t) => !!t && ((floatRef.current && floatRef.current.contains(t)) || isPasswordBox(t));
     const away = (e) => { if (!inside(e.target)) setSavedFor(null); };
     const esc = (e) => { if (e.key === "Escape") setSavedFor(null); };
     document.addEventListener("mousedown", away);
@@ -56,8 +57,8 @@ export default function Login() {
   }, [savedFor]);
 
   function openSaved(e) {
-    if (quietRef.current || !isLoginBox(e.target)) return;
-    setSavedFor(boxOf(e.target) || null);
+    if (quietRef.current || !isPasswordBox(e.target)) return;
+    setSavedFor("password");
   }
   function pickAccount(a) {
     setEmail(a.email); setPassword(""); setError("");
@@ -139,7 +140,6 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="modal-body" onFocus={openSaved} onClick={openSaved}>
             <div data-field="email" style={{ position: "relative" }}>
               <label>Email <input type="email" name="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. renante.salvana@example.com" required /></label>
-              {savedFor === "email" && <div className="login-saved-float" ref={floatRef}><SavedAccounts refreshKey={savedTick} onPick={pickAccount} /></div>}
             </div>
             <div data-field="password" style={{ position: "relative" }}>
               <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -158,10 +158,18 @@ export default function Login() {
 
         <div className="login-security-note">
           <i className="fa-solid fa-shield-halved"></i>
-          <span>Protected by Supabase Authentication &amp; Row-Level Security (RLS) — each role only accesses the modules it is authorized for.</span>
+          <div>
+            <span>Protected by Supabase Authentication &amp; Row-Level Security (RLS) — each role only accesses the modules it is authorized for.</span>
+            <div>
+              <button type="button" className="dp-login-trigger" onClick={() => setPrivacyOpen(true)}>
+                <i className="fa-solid fa-user-shield" aria-hidden="true"></i> Data Privacy Statement
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       </div>
+      <DataPrivacyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

@@ -1,0 +1,348 @@
+/* ---- Data Privacy Statement modal ---- */
+.dp-overlay {
+  z-index: 600;
+}
+
+.dp-modal {
+  max-width: 500px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--cream-2);
+}
+
+.dp-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--forest-deep);
+  margin: 0;
+}
+
+.dp-head h3 i {
+  color: var(--forest);
+}
+
+.dp-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Hero banner */
+.dp-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #14532D 0%, #1F6B3E 100%);
+  color: #fff;
+  box-shadow: 0 8px 20px -10px rgba(20, 83, 45, 0.45);
+}
+
+.dp-hero-badge {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-light, #E8C77A);
+  font-size: 1.35rem;
+}
+
+.dp-hero-text h4 {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  line-height: 1.2;
+  font-weight: 700;
+  margin: 0 0 5px;
+  color: #fff;
+}
+
+.dp-hero-text h4 em {
+  font-style: normal;
+  color: var(--gold-light, #E8C77A);
+}
+
+.dp-hero-text p {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.85);
+  margin: 0;
+}
+
+/* 2x2 summary grid */
+.dp-pillars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dp-pillar {
+  background: var(--sage-pale, #DCE9DD);
+  border-radius: 14px;
+  padding: 14px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.dp-pillar-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--forest-deep, #14532D);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  margin-bottom: 3px;
+  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.08);
+}
+
+.dp-pillar b {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink, #1C2A20);
+  line-height: 1.25;
+}
+
+.dp-pillar span {
+  font-size: 0.71rem;
+  color: var(--ink-soft, #51604F);
+  line-height: 1.35;
+}
+
+/* Numbered sections */
+.dp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dp-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 0 2px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--forest-deep, #14532D);
+}
+
+.dp-num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gold, #C89B3C);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dp-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--cream, #F7F4EC);
+  border: 1px solid var(--cream-2, #EFEADD);
+  border-radius: 13px;
+  padding: 11px 13px;
+}
+
+.dp-item-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.92rem;
+  margin-top: 1px;
+}
+
+.dp-item-icon.green { background: var(--forest, #1F6B3E); }
+.dp-item-icon.gold { background: var(--gold, #C89B3C); }
+.dp-item-icon.leaf { background: var(--resolved, #2F6B45); }
+.dp-item-icon.blue { background: var(--progress, #3B82C4); }
+.dp-item-icon.soil { background: var(--soil, #6B4423); }
+
+.dp-item-body {
+  min-width: 0;
+}
+
+.dp-item-body b {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink, #1C2A20);
+  margin-bottom: 2px;
+}
+
+.dp-item-body p {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ink-soft, #51604F);
+  margin: 0;
+}
+
+.dp-bullets {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  background: var(--cream, #F7F4EC);
+  border: 1px solid var(--cream-2, #EFEADD);
+  border-radius: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--ink-soft, #51604F);
+}
+
+.dp-bullets b {
+  color: var(--ink, #1C2A20);
+}
+
+/* Footer */
+.dp-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--cream-2, #EFEADD);
+  background: var(--white, #fff);
+}
+
+/* Login trigger button inside .login-security-note */
+.dp-login-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--forest-deep, #14532D);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dp-login-trigger:hover {
+  color: var(--forest, #1F6B3E);
+}
+
+/* Sidebar footer link */
+.sidebar-privacy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-light, #E8C77A);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sidebar-privacy-btn:hover {
+  color: #fff;
+}
+
+.sidebar.collapsed .sidebar-privacy-btn {
+  display: none;
+}
+
+/* Dark mode */
+body.dark .dp-pillar-icon {
+  background: #14271C;
+  color: #8FD3A3;
+}
+
+body.dark .dp-item,
+body.dark .dp-bullets {
+  background: #12241A;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark .dp-foot {
+  background: var(--white);
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Farmer-friendly UI adjustments */
+.farmer-ui .dp-modal {
+  max-width: 600px;
+}
+
+.farmer-ui .dp-hero-text h4 {
+  font-size: 1.3rem;
+}
+
+.farmer-ui .dp-hero-text p,
+.farmer-ui .dp-pillar span,
+.farmer-ui .dp-item-body p,
+.farmer-ui .dp-bullets {
+  font-size: 0.94rem;
+}
+
+.farmer-ui .dp-pillar b,
+.farmer-ui .dp-item-body b,
+.farmer-ui .dp-sec-title {
+  font-size: 1rem;
+}
+
+@media (max-width: 480px) {
+  .dp-hero {
+    padding: 15px 14px;
+    gap: 12px;
+  }
+  .dp-hero-badge {
+    width: 44px;
+    height: 44px;
+    font-size: 1.15rem;
+  }
+  .dp-pillars {
+    gap: 8px;
+  }
+}
