@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Sidebar, { NAV } from "./Sidebar.jsx";
 import { logPageView } from "../lib/activity";
 import Topbar from "./Topbar.jsx";
+import DataPrivacyModal from "./DataPrivacyModal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { tr } from "../lib/i18n";
 import "./backBar.css";
@@ -38,6 +39,7 @@ export default function Layout({ role }) {
   useTableCards(role === "farmer"); // farmer tables become cards on phones (all columns visible)
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -52,15 +54,22 @@ export default function Layout({ role }) {
         onToggleCollapse={() => setCollapsed((v) => !v)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        onOpenPrivacy={() => { setMobileOpen(false); setPrivacyOpen(true); }}
         onLogout={async () => { await logout(); navigate("/login"); }}
       />
       <div className="main-wrap">
-        <Topbar onOpenMobileMenu={() => setMobileOpen(true)} roleLabel={tr(ROLE_LABEL[role])} profilePath={PROFILE_PATH[role]} />
+        <Topbar
+          onOpenMobileMenu={() => setMobileOpen(true)}
+          onOpenPrivacy={() => setPrivacyOpen(true)}
+          roleLabel={tr(ROLE_LABEL[role])}
+          profilePath={PROFILE_PATH[role]}
+        />
         <main className="content">
           <BackBar role={role} />
           <Outlet />
         </main>
       </div>
+      <DataPrivacyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }
